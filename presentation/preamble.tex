@@ -1,0 +1,67 @@
+% Theme, packages and colours for the PomPom slides.
+\usetheme[progressbar=frametitle,numbering=fraction,sectionpage=progressbar,
+  block=fill]{metropolis}
+\usefonttheme[onlymath]{serif}   % math as in the documents
+\usepackage{appendixnumberbeamer} % backup slides are not counted
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+% Metropolis's own font (Fira) needs XeLaTeX/LuaLaTeX; these packages give
+% the same look under pdflatex. Its warning about the engine is harmless.
+\usepackage[sfdefault,book,semibold,lining]{FiraSans}
+\usepackage[scale=0.88]{FiraMono}
+\usepackage{amsmath,amssymb,stmaryrd,mathpartir,booktabs,array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ppDark}{HTML}{1F2A44}
+\definecolor{ppAccent}{HTML}{2E5EAA}
+\definecolor{ppAlert}{HTML}{C8553D}
+\definecolor{ppCode}{HTML}{F3F5F9}
+
+\setbeamercolor{palette primary}{bg=ppDark,fg=white}
+\setbeamercolor{progress bar}{fg=ppAccent,bg=ppAccent!20}
+\setbeamercolor{alerted text}{fg=ppAlert}
+\setbeamercolor{example text}{fg=ppAccent}
+\setbeamercolor{block title}{bg=ppAccent!15,fg=ppDark}
+\setbeamercolor{block body}{bg=ppAccent!5}
+
+\hypersetup{colorlinks,linkcolor=,urlcolor=ppAccent}
+
+% ---------------------------------------------------------------- code
+\lstdefinelanguage{pompom}{
+  morekeywords={Static,import,of},
+  sensitive=true,
+}
+\lstdefinelanguage{rocq}{
+  morekeywords={Theorem,Lemma,Definition,Fixpoint,Inductive,Proof,Qed,
+    forall,exists,fun,match,with,end,let,in},
+  sensitive=true,
+  morecomment=[n]{(*}{*)},
+}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{ppAccent}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  backgroundcolor=\color{ppCode},
+  frame=none,
+  xleftmargin=4pt,xrightmargin=4pt,
+  aboveskip=4pt,belowskip=4pt,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,                  % straight ' in list', head'
+}
+
+% ---------------------------------------------------------------- small helpers
+\newcommand{\src}[1]{\texttt{\small #1}}          % file or module name
+% Placeholder text: italic, a lighter shade of the surrounding colour (so it
+% stays readable in the dark frame title).
+\newcommand{\placeholder}[1]{\texorpdfstring{{\color{.!60}\itshape #1}}{#1}}
+% A type error in a listing: \tyerr highlights the offending code, \errmsg
+% gives the message. Use them through escapeinside={<@}{@>}.
+\newcommand{\tyerr}[1]{{\setlength{\fboxsep}{1pt}%
+  \smash{\colorbox{ppAlert!20}{\strut\frenchspacing #1}}}}
+\newcommand{\errmsg}[1]{{\color{ppAlert}\itshape\frenchspacing #1}}

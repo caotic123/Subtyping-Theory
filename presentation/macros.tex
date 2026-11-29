@@ -1,0 +1,47 @@
+% Notation shared with PomPom-Language/docs/type-rules/calculus.tex.
+% Keep these definitions identical to that file's preamble, so a rule can be
+% copied from the document into a slide unchanged.
+\newcommand{\Set}{\mathsf{Set}}
+\newcommand{\op}[1]{\mathsf{#1}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\unit}{\ast}
+\newcommand{\code}[1]{{}^{\prime}\!#1}
+\newcommand{\dprod}{\mathbin{\code{\times}}}
+\newcommand{\interp}[2]{\llbracket #1\rrbracket\,#2}
+\newcommand{\Def}{\op{Def}}
+\newcommand{\Fam}{\op{Fam}}
+\newcommand{\cl}[2]{\op{close}\,#1\,#2}
+\newcommand{\roll}{\op{in}}
+\newcommand{\jd}[2]{\Gamma\vdash #1:#2}
+\newcommand{\subt}[3]{\Gamma\vdash #1\sqsubseteq #2\rightsquigarrow #3}
+\newcommand{\dsub}[4]{\Gamma\vdash #1\preceq_{#3}#2\rightsquigarrow #4}
+\newcommand{\dead}[3]{\Gamma\vdash #1\ \op{dead}_{#2}\rightsquigarrow #3}
+\newcommand{\synth}[3]{\Gamma\vdash #1\Rightarrow #2\rightsquigarrow #3}
+\newcommand{\checkt}[3]{\Gamma\vdash #1\Leftarrow #2\rightsquigarrow #3}
+\newcommand{\rn}[1]{{\normalfont\ttfamily\footnotesize\detokenize{#1}}}
+\newcommand{\ruleof}[3]{\inferrule*[right={\rn{#1}}]{#2}{#3}}
+\newcommand{\rows}[1]{\langle #1\rangle}
+\newcommand{\abort}{\op{abort}}
+\newcommand{\unroll}{\op{unroll}}
+\newcommand{\allh}{\op{iAll}}
+\newcommand{\hyps}{\op{hyps}}
+\newcommand{\disp}{\op{dispatch}}
+\newcommand{\pos}[1]{\overline{#1}}
+\newcommand{\rto}{\longmapsto}
+\newcommand{\red}{\leadsto}
+\newcommand{\obs}{\approx}
+\newcommand{\imp}{\ \Longrightarrow\ }
+\newcommand{\tg}[1]{\code{\mathsf{#1}}}
+\newcommand{\spi}{\pi}
+\newcommand{\nilE}{\op{nilE}}
+\newcommand{\consE}[2]{\op{consE}\,#1\,#2}
+\newcommand{\suc}[1]{1{+}\,#1}
+\newcommand{\valid}{\op{valid}}
+\newcommand{\pz}{\pi_0}
+\newcommand{\po}{\pi_1}
+\newcommand{\dg}{^{\dagger}}
+\newcommand{\DM}{[DM]}
+\newcommand{\ruleofd}[3]{\inferrule*[right={\rn{#1}$\dg$}]{#2}{#3}}
+
+% Slides only: one row of a results table (Rocq name, statement).
+\newcommand{\thm}[2]{\rn{#1} & $#2$\\}
