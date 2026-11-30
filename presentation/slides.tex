@@ -2,7 +2,7 @@
 \input{preamble}
 \input{macros}
 
-\title{\placeholder{Elaborating First-Class Constructor Subsets on Indexed Families}}
+\title{Elaborating First-Class Constructor Subsets\texorpdfstring{\\}{ }on Indexed Families}
 \author[Tiago Campos]{Tiago Campos\texorpdfstring{\\[0.3em]
   {\small\ttfamily
     \href{mailto:tiago-campos@ufmg.br}{tiago-campos@ufmg.br}\\
@@ -14,112 +14,83 @@
 
 \begin{document}
 
-\maketitle
+\begin{frame}[plain,noframenumbering]
+  \usebeamertemplate*{title}
+  \usebeamertemplate*{title separator}
+  \usebeamertemplate*{author}
+  \usebeamertemplate*{institute}
+  \medskip
+  \usebeamertemplate*{date}
+\end{frame}
 
 \begin{frame}{Outline}
   \tableofcontents
 \end{frame}
 
 %======================================================================
-\section{\placeholder{Section one}}
+\AtBeginSection[]{}
+\section{Proof obligations in pattern matching}
 
-% Pattern: bullets revealed one at a time.
-\begin{frame}{\placeholder{Frame title}}
-  Datatypes are a fundamental concept in functional programming.
-  They are used to define recursive data structures, such as lists and trees.
-\end{frame}
+\begin{frame}{Which constructors can a pattern match reach?}
+  A list has two constructors, $\op{empty}$ and $\op{cons}$.
+  A function that returns the first element needs a $\op{cons}$ input.
 
-% The paper's main argument, first fact (abstract of
-% subindex/LIPIcs_2021_Version_Sample/paper.tex, quoted): "Much of the
-% difficulty arises from two facts: (1) ... (2) ...", and "we present a
-% subtyping discipline for constructor subsets; this substantially attacks
-% the first problem". The second fact has its own slide after the rules.
-\begin{frame}{The difficulty: first fact}
-  \begin{block}{Fact 1 of 2}
-    The type system cannot trivially discard minor anti-unification
-    obligations.
-  \end{block}
-
-  \bigskip
-  Our answer: a subtyping discipline for constructor subsets.
+  \medskip
+  How can the input type tell the checker that a match only needs
+  the $\op{cons}$ branch?
 \end{frame}
 
 % The usual example of a datatype: polymorphic lists, as in the paper's
 % Figure "Constructor exclusion in Coq with a proof obligation".
-\begin{frame}[fragile]{A usual datatype: lists}
+\begin{frame}[fragile]{The constructors of a list}
   \begin{columns}[T]
     \begin{column}{0.6\textwidth}
 \begin{lstlisting}[language=rocq]
 Inductive list (A : Set) : Set :=
   | cons  : A -> list A -> list A
   | empty : list A.
+Arguments cons {A}.
+Arguments empty {A}.
 \end{lstlisting}
       \medskip
-      As a set, \(\op{List}(A)\) is the smallest set such that
+      These constructors generate the least set satisfying
       \[
-        \op{List}(A) = \{\op{empty}\}
-          \cup \{\op{cons}\,a\,l \mid a \in A,\ l \in \op{List}(A)\}
+        \op{list}\,A = \{\op{empty}\}
+          \cup \{\op{cons}\,a\,l \mid a \in A,\ l \in \op{list}\,A\}
       \]
     \end{column}
     \begin{column}{0.37\textwidth}
       \begin{itemize}
-        \item One parameter, \texttt{A}: the type of the elements.
-        \item Two constructors: \texttt{empty}, and \texttt{cons}, which
-          adds an element in front of a list.
-        \item \texttt{cons} is recursive: its second argument is again a
-          \texttt{list A}.
-        \item Every list is \texttt{empty} or \mbox{\texttt{cons h t}}; a
-          match must cover both.
+        \item $A$ is the element type.
+        \item $\op{empty}$ builds an empty list.
+        \item $\op{cons}\,h\,t$ adds an element $h$ to a list $t$.
+        \item Matching on an arbitrary list must cover both constructors.
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
-% Pseudo-Rocq, simplified from the paper's Figure "Constructor exclusion in
-% Coq with a proof obligation": parameters implicit, no return annotation.
-\begin{frame}[fragile]{Non-empty lists: the empty case remains}
-  \begin{columns}[T]
-    \begin{column}{0.6\textwidth}
-\begin{lstlisting}[language=rocq,aboveskip=0pt,belowskip=0pt,
-  escapeinside={<@}{@>}]
-Definition head (l : list A)
-                (p : l <> empty) : A :=
-  match l with
-  | cons h t => h
-  | empty    => absurd p  (* impossible *)
+% Rocq examples use implicit constructor parameters and an element type A : Set.
+\begin{frame}[fragile]{Taking the head requires a proof of non-emptiness}
+\begin{lstlisting}[language=rocq]
+Definition head {A : Set} (xs : list A) : xs <> empty -> A :=
+  match xs as ys return ys <> empty -> A with
+  | cons h _ => fun _ => h
+  | empty    => fun p => False_rect A (p eq_refl)
   end.
-Definition push (a : A) (l : list A)
-  : list A := cons a l.   (* never empty *)
 
-head <@\tyerr{(push a l)}@> ?
-  <@\errmsg{the type checker thinks it can be empty}@>
-head (push a l) p
-  (* where p : push a l <> empty *)
+Definition push {A : Set} (a : A) (xs : list A) : list A := cons a xs.
 \end{lstlisting}
-    \end{column}
-    \begin{column}{0.37\textwidth}
-      \begin{itemize}
-        \item \texttt{head} only makes sense on non-empty lists.
-        \item \texttt{push} never returns \texttt{empty}, but its type
-          \texttt{list A} does not say so.
-        \item So \texttt{head} asks for a proof \texttt{p}, and the
-          \texttt{empty} case must still be written.
-        \item Every call to \texttt{head} must supply that proof.
-      \end{itemize}
-    \end{column}
-  \end{columns}
+
+  \medskip
+  To use $\op{head}\,(\op{push}\,a\,xs)$, the caller must supply a proof
+  that $\op{push}\,a\,xs \neq \op{empty}$. The result type of $\op{push}$
+  admits both constructors.
 \end{frame}
 
-% The paper's second encoding (indexed datatypes), with length-indexed
-% vectors (vec, cons, empty). caseS is the Rocq standard library's
-% (Vectors.VectorDef), renamed to this vec; it compiles in Rocq with
-% "Arguments cons {A n}". Bullets follow the Introduction. Without the devil
-% branch it still compiles, but Print caseS shows the generated branch
-% "| empty _ => idProp", typed through the index (0 => IDProp). A motive at
-% the fixed index, P : vec A (S n) -> Type, is rejected ("t has type vec A n0
-% while it is expected to have type vec A n"); Lean 4 accepts it by adding
-% index equations itself, and its matcher keeps the empty branch too.
-\begin{frame}[fragile]{Indexed datatypes: thread the index}
+% Adapted from Stdlib/Vectors/VectorDef.v, definition caseS, using vec
+% and implicit constructor arguments. P ranges over all predecessor indices.
+\begin{frame}[fragile]{Matching a vector of positive length}
   \begin{columns}[T]
     \begin{column}{0.6\textwidth}
 \begin{lstlisting}[language=rocq,basicstyle=\ttfamily\footnotesize,
@@ -128,7 +99,8 @@ Inductive vec (A : Set) : nat -> Set :=
   | cons  : forall n, A -> vec A n
             -> vec A (S n)
   | empty : vec A 0.
-  
+Arguments cons {A n}.
+
 Definition caseS {A}
   (P : forall {n}, vec A (S n) -> Type)
   (H : forall h {n} t, @P n (cons h t))
@@ -142,18 +114,30 @@ Definition caseS {A}
     \begin{column}{0.37\textwidth}
       \small
       \begin{itemize}
-        \item Rocq's library eliminates \texttt{vec A (S n)} with
-          \texttt{caseS}.
-        \item The \texttt{empty} case is still there: a
-          \texttt{devil} branch, typed through the index.
-        \item In Rocq, the motive \texttt{P} must quantify over the
-          index.
-        \item You could hide the \texttt{devil} branch, Rocq although generates it anyway.
-        That shifts the burden to the type checker.
+        \item $\op{empty}$ has length $0$. A vector of length $S\,n$
+          must start with $\op{cons}$.
+        \item Rocq's library eliminator \texttt{caseS} uses a motive
+          \texttt{P} that ranges over the predecessor index.
+        \item The wildcard clause supplies the impossible case in
+          the dependent match.
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
+
+% First difficulty from the paper's abstract, illustrated by head and push.
+\begin{frame}{Why unreachable branches create proof obligations}
+  \begin{block}{Fact 1 of 2}
+    The result type of $\op{push}$ admits $\op{empty}$. The checker
+    therefore asks the caller of $\op{head}$ to rule out that case.
+  \end{block}
+
+  \bigskip
+  A constructor subset can record that every result of $\op{push}$
+  starts with $\op{cons}$.
+\end{frame}
+
+\section{Constructor subsets and subtyping}
 
 % Related work, following the paper's Introduction: the definition is Barthe
 % and Frade's; the table and the closing sentence paraphrase its paragraph on
@@ -162,44 +146,46 @@ Definition caseS {A}
 % own core theory, the others are non-dependent. Entries are in the
 % References frame.
 \begin{frame}{Constructor subtyping}
-  An inductive type is a subtype of another when it has fewer
-  constructors~\cite{bf99}:
+  Within one family, restricting the allowed constructors gives a
+  subtype~\cite{bf99}. For example,
   \[
-    \op{NonEmpty}\,A \;\sqsubseteq\; \op{List}\,A
+    \op{NonEmpty}\,A \;\sqsubseteq\; \op{list}\,A
   \]
   \small
   \renewcommand{\arraystretch}{1.2}
   \centering
   \begin{tabular}{@{}l@{\quad}l@{}}
     \toprule
+    Setting & Contribution \\
+    \midrule
     O'Haskell~\cite{nor02} & optional subtyping for datatypes and records \\
     Order-sorted inductive types~\cite{bar99} & subtyping and overloading
       in $F^{\omega}_{\leq}$ \\
-    Cedille~\cite{mjs20,jms19} & zero-cost constructor subtyping,
-      dependent \\
+    Cedille~\cite{mjs20,jms19} & zero-cost constructor subtyping \\
     Algebraic subtyping~\cite{mfv24} & extensible records \\
     \bottomrule
   \end{tabular}
 
   \medskip
   \raggedright
-  Most of them do not support indexed datatypes, or are tailored to specific core calculi.
+  Our setting adds constructor subsets to dependently typed, indexed families.
 \end{frame}
 
 % The syntax of constructor subsets, following the paper's Section on type
 % rules: Rule 1 (formation is liberal: Phi may list constructors that do not
-% fit the index), Rules 2 and 4 (subtyping), the head-constructor reading of
-% the Introduction, and the phantom-type remark.
-\begin{frame}[fragile]{Introduction}
-A constructor subset is defined by:
+% fit the index), Rules 2 and 4 (subtyping), and the head-constructor reading
+% of the Introduction.
+\begin{frame}{Constructor subsets restrict the outermost constructor}
+  We introduce a simple new type system to discard these proof obligations.
+
+  \medskip
+  In $\{T\,\Delta^{*} :: \Phi\}$, the family instance is $T\,\Delta^{*}$
+  and $\Phi$ lists the permitted outermost constructors.
   \[
     \renewcommand{\arraystretch}{1.4}
     \begin{array}{@{}l@{\qquad}l@{}}
-      \{T\,\Delta^{*} :: \Phi\}
-        & \text{the values of } T\,\Delta^{*}
-          \text{ whose head constructor is in } \Phi \\[6pt]
       \{\op{vec}\,A\,n :: |\op{empty}\,|\op{cons}\}
-        & \text{all vectors: the same as } \op{vec}\,A\,n \\
+        & \text{all vectors of length } n \\
       \{\op{vec}\,A\,n :: |\op{cons}\}
         & \text{non-empty vectors (the tail may be empty)} \\
       \{\op{vec}\,A\,(S\,n) :: |\op{empty}\,|\op{cons}\}
@@ -207,52 +193,55 @@ A constructor subset is defined by:
     \end{array}
   \]
   \[
-    \{T :: \Phi'\} \sqsubseteq \{T :: \Phi\} \sqsubseteq T
+    \{T\,\Delta^{*} :: \Phi'\} \sqsubseteq
+    \{T\,\Delta^{*} :: \Phi\} \sqsubseteq T\,\Delta^{*}
     \qquad \text{when } \Phi' \subseteq \Phi
   \]
-  {\centering Fewer constructors, smaller type; the values are unchanged
-    (a phantom type).\par}
 \end{frame}
 
-% Our caseS, transpiled from PomPom-Language/progress/
-% OpenSignaturesVectorExample.v (caseS_term, vhead_source): the nil label is
-% hidden ({vec A n :: |cons}), the source case has only the cons clause, and
-% elaboration generates the nil handler from the empty payload. Checked there
-% by computation: caseS H (cons h t) runs H h t.
-% The phi step is the paper's Norm_phi / Eq_phi: {T D :: Phi} -> {T D ::
-% Phi_ok}, where Phi_ok keeps the constructors whose declared indices are not
-% refuted by AGAINST. Checked in subindex/rocq/Subtyping.v: prune_vempty
-% (prune_sig ... ["vempty"; "vcons"] = ["vcons"] at index +1 0),
-% some_vec_pruned_ty (Conversion_phi) and head_of_vec (only the vcons branch).
-\begin{frame}{Constructor subsets: no impossible branch}
-  Rule $\phi$ removes the constructors whose index cannot match:
+% The paper's discussion of Rule 2 connects constructor subsets to
+% Fluet and Pucella's datatype specializations.
+\begin{frame}[fragile]{Phantom types and constructor signatures}
+  A \alert{phantom parameter} carries information for the type checker.
+  Values use the same runtime representation for every tag~\cite{fp05}.
+
+  \medskip
+\begin{lstlisting}[language=Haskell]
+newtype TaggedList a tag = TaggedList [a]
+\end{lstlisting}
+
+  \medskip
+  \texttt{TaggedList a Any} and \texttt{TaggedList a NonEmpty} are distinct
+  types. Both store a list of elements of type \texttt{a}.
+
+  \bigskip
+  Constructor subsets share this property. The type
+  $\{\op{list}\,A :: |\op{cons}\}$ tells the type checker that the head is
+  $\op{cons}$. The value uses the ordinary list representation.
+\end{frame}
+
+% Paper, Rule 7 and optional signature pruning. The result type A is fixed.
+% OpenSignaturesVectorExample.v defines vhead_source and checks the
+% singleton computation; cases_dead supplies the omitted core handler.
+\begin{frame}{A one-branch match on a non-empty vector}
+  At length $S\,n$, the index of $\op{empty}$ would have to satisfy
+  $0 = S\,n$. Pruning the signature leaves only $\op{cons}$.
   \[
-    \underbrace{\{\op{vec}\,A\,(S\,n) :: |\op{empty}\,|\op{cons}\}}_{V}
-    \quad\longrightarrow_{\phi}\quad
+    \{\op{vec}\,A\,(S\,n) :: |\op{empty}\,|\op{cons}\}
+      \quad\longrightarrow_{\phi}\quad
     \{\op{vec}\,A\,(S\,n) :: \alert{|\op{cons}}\}
-    \qquad (\op{empty} \text{ has index } 0)
   \]
-  So a case on $v : V$ has one clause:
+
+  The head function returns an element of the fixed type $A$.
   \[
-    \begin{array}{@{}l@{}}
-      \op{caseS}\ \ (P : V \to \op{Type})\ \
-        (H : \forall h\,(t : \op{vec}\,A\,n),\ P\,(\op{cons}\,h\,t))\ \
-        (v : V) \;:\; P\,v \;:= \\[3pt]
-      \qquad \text{\textbf{match}}\ v\ \text{\textbf{with}}\ \
-        \mid\ \op{cons}\,h\,t \;\Rightarrow\; H\,h\,t
-    \end{array}
+    \begin{aligned}
+      \op{vhead} &:\{\op{vec}\,A\,(S\,n) :: |\op{cons}\} \to A\\
+      \op{vhead}\,v &= \textbf{match }v\textbf{ with }
+          \mid \op{cons}\,h\,t \Rightarrow h
+    \end{aligned}
   \]
-  \centering
-  \small
-  \renewcommand{\arraystretch}{1.15}
-  \begin{tabular}{@{}l@{\qquad}l@{\qquad}l@{}}
-    \toprule
-    & Rocq's \texttt{caseS} & Constructor subsets \\
-    \midrule
-    The $\op{empty}$ branch & a devil, written or generated & none \\
-    The motive $P$ & quantified over every index & at the index $S\,n$ \\
-    \bottomrule
-  \end{tabular}
+  The programmer writes one clause. Elaboration supplies the core handler
+  for the impossible $\op{empty}$ branch.
 \end{frame}
 
 % One simple use that is cumbersome elsewhere: the paper's case study
@@ -261,13 +250,13 @@ A constructor subset is defined by:
 % side compiles (with a real proof of insert_nonempty), and Rocq rejects the
 % call without the proof argument. Math notation; the lemma is called ne
 % here (insert_nonempty in the compiled check).
-\begin{frame}{A convenient use: no lemma, no proof argument}
+\begin{frame}{Insertion guarantees a non-empty list}
   \vspace{6pt}
   \renewcommand{\arraystretch}{1.45}
   \centering
   \begin{tabular}{@{}l@{\qquad}l@{\qquad}l@{}}
     \toprule
-    & Rocq & Constructor subsets \\
+    & Rocq with a proof argument & Constructor subsets \\
     \midrule
     $\op{insert}\,\mathit{xs}\,v$
       & $\op{list}\,\mathbb{N}$
@@ -280,12 +269,12 @@ A constructor subset is defined by:
   \end{tabular}
 
   \smallskip
-  {\small where $\alert{\op{ne} : \forall\,\mathit{xs}\ v,\
-    \op{insert}\,\mathit{xs}\,v \neq \op{empty}}$ is a lemma to
-    prove\par}
+  {\small The Rocq call uses the lemma
+    $\alert{\op{ne} : \forall\,\mathit{xs}\ v,\
+    \op{insert}\,\mathit{xs}\,v \neq \op{empty}}$.\par}
 
   \bigskip
-  The type of $\op{insert}$ already says the result is non-empty.
+  With a constructor subset, the result type of $\op{insert}$ supplies the guarantee.
 \end{frame}
 
 % Two more uses, side by side with Rocq's usual subset type, in math
@@ -297,7 +286,7 @@ A constructor subset is defined by:
 % ex_cons_at_nonempty), NonEmpty A is a subtype of List A and the coercion
 % returns the value it was given (nonempty_widening, singleton_retag), and
 % functions on lists apply (ex_function_coercion).
-\begin{frame}{One value, two types; functions on lists apply}
+\begin{frame}{Using a non-empty list with ordinary list functions}
   \vspace{6pt}
   \renewcommand{\arraystretch}{1.45}
   \centering
@@ -313,7 +302,7 @@ A constructor subset is defined by:
       & $\op{cons}\,a\,x : \op{list}\,A$ \\[-4pt]
       & $(\op{cons}\,a\,x,\ \alert{p}) : \op{NonEmpty}\,A$
       & $\op{cons}\,a\,x : \op{NonEmpty}\,A$ \\
-    Functions on lists apply
+    Applying $\op{length}$
       & $\op{length}\,(\alert{\pi_1}\,l)$
       & $\op{length}\,l$ \\
     \bottomrule
@@ -326,15 +315,14 @@ A constructor subset is defined by:
 
   \medskip
   \raggedright
-  A non-empty list is the same term as the list: nothing is packed with a
-  proof, and nothing is unpacked before calling $\op{length}$.
+  Subtyping lets $\op{length}$ take $l$ directly.
 \end{frame}
 
 % A one-phrase transition: in the two example slides NonEmpty was a
 % definition, not a declared datatype.
-\begin{frame}[standout]
-  No new datatype was declared.\\[0.6em]
-  NonEmpty is an ordinary definition.
+\begin{frame}[standout,plain]
+  NonEmpty is a definition over lists.\\[0.6em]
+  $\op{NonEmpty}\,A := \{\op{list}\,A :: |\op{cons}\}$
 \end{frame}
 
 % The paper's rules, condensed for a slide (Section "Type Rules"):
@@ -345,8 +333,8 @@ A constructor subset is defined by:
 % and Rule 7 (case; the premises T D* : Type and Q : Type are omitted).
 % Not shown: Rule 5 (derivable, implementation only), Rule 6 (the usual
 % subtyping of function types) and the optional Norm_phi / Eq_phi.
-\begin{frame}{The type rules are quite simple}
-  Four rules, added to an ordinary dependent type theory:
+\begin{frame}{Typing rules for constructor subsets}
+  Four rules govern how programs use a subset.
   \small
   \renewcommand{\MathparLineskip}{\lineskiplimit=0.9em\lineskip=0.9em}
   \vspace{-4pt}
@@ -372,23 +360,22 @@ A constructor subset is defined by:
       {\jd{\op{case}\ M\ \op{of}\
         \{\,D\,\Delta_{D} \Rightarrow N_{D}\,\Delta_{D}\,\}_{D \in \Psi}}{Q}}
   \end{mathpar}
-  $\Phi_{\op{ok}}$: the constructors of $\Phi$ whose index can match (rule
-  $\phi$).
+  The branches $\Psi$ must cover $\Phi_{\op{ok}}$, the constructors the index check keeps.
 \end{frame}
 
-% The paper's main argument, second fact (abstract of
-% subindex/LIPIcs_2021_Version_Sample/paper.tex, quoted). The closing line
-% follows the abstract: the subtyping system is used as an elaboration
-% mechanism in an extended version of Dagand and McBride's type theory.
-\begin{frame}{The difficulty: second fact}
+\section{Elaboration and its metatheory}
+
+% Second difficulty from the paper's abstract.
+\begin{frame}{How can the theory compute with constructors?}
   \begin{block}{Fact 2 of 2}
-    More acutely, the type system cannot express computational information
-    about datatypes.
+    The source rules inspect constructor signatures when checking a
+    program. To express that computation inside the theory, we need
+    a representation of constructors as terms.
   \end{block}
 
   \bigskip
-  Our answer: elaboration into an extended type theory of Dagand and
-  McBride~\cite{dm}.
+  We elaborate the source language into an extension of Dagand and
+  McBride's type theory~\cite{dm}.
 \end{frame}
 
 % Introduction to the type theory of Dagand and McBride, in plain words,
@@ -398,165 +385,226 @@ A constructor subset is defined by:
 % to a universe of datatypes"; "an internalized account of inductives
 % inside the type theory itself"; "reasoning about inductive definitions
 % could be carried in the type theory, not in the meta-theory".
-\begin{frame}{The type theory of Dagand and McBride}
-  A standard Martin-L\"of type theory.
+\begin{frame}{Dagand and McBride's universe of datatype descriptions}
+  Dagand and McBride elaborate an inductive declaration to a
+  \alert{description}, a term that specifies its constructors and their
+  arguments~\cite{dm}.
 
-  \bigskip
-  Datatypes are not built in: a \alert{universe of datatypes} describes
-  them inside the theory.
-
-  \bigskip
-  An inductive definition elaborates to a \alert{code} in that universe.
-
-  \bigskip
-  So we reason about datatypes in the type theory, not in the meta-theory.
-\end{frame}
-%======================================================================
-\section{\placeholder{Section two}}
-
-% Pattern: inference rules. \ruleof{name}{premises}{conclusion}; premises
-% are separated by \\ ; \ruleofd adds the dagger. Rules from
-% PomPom-Language/docs/type-rules/calculus.tex can be pasted here unchanged.
-\begin{frame}{\placeholder{Rules}}
-  \small
-  \begin{mathpar}
-    \ruleof{rule_name}{\text{\placeholder{premise}}\\\text{\placeholder{premise}}}
-     {\text{\placeholder{conclusion}}}
-    \and
-    \ruleofd{other_rule}{\text{\placeholder{premise}}}
-     {\text{\placeholder{conclusion}}}
-  \end{mathpar}
-  \[
-    t\rto u
-  \]
-  \vfill
-  {\footnotesize \placeholder{Footnote on conventions.}}
+  \medskip
+  A program in the type theory can inspect this description.
+  Applying the fixed-point construction gives the inductive family
+  it describes.
 \end{frame}
 
-% Pattern: rules revealed in steps with \uncover.
-\begin{frame}{\placeholder{Rules in steps}}
-  \placeholder{One sentence on what the judgment means.}
-  \begin{mathpar}
-    \ruleof{first_rule}{\text{\placeholder{premise}}}{\text{\placeholder{conclusion}}}
-    \and
-    \ruleof{second_rule}{\text{\placeholder{premise}}}{\text{\placeholder{conclusion}}}
-    \\
-    \uncover<2->{\ruleof{third_rule}{\text{\placeholder{premise}}\\
-     \text{\placeholder{premise}}}{\text{\placeholder{conclusion}}}}
-  \end{mathpar}
-\end{frame}
+% How the encoding works, gently and in familiar notation: a datatype is
+% built from a few codes of the theory, and the declared and the encoded
+% natural numbers are the same. Notation used here for the codes of Dagand
+% and McBride (arXiv:1210.6390, Section 1, Figure 3): top for '1, X for
+% 'var, A x B for A 'x B, and + for 'sigma, the choice over the labels of
+% an enumeration (EnumT E, Figure 2). The encoding on the right is their
+% Example 3, NatD |-> 'sigma {'0, 'suc} {'0 |-> '1, 'suc |-> 'var}, i.e.
+% the functor F X = 1 + X. The declaration on the left is in the style of
+% their data declarations.
+\begin{frame}{Encoding the natural numbers}
+  The following notation describes one layer of constructor arguments.
 
-% Pattern: a TikZ diagram.
-\begin{frame}{\placeholder{Diagram}}
-  \centering
-  \begin{tikzpicture}[
-      node distance=34mm,>=Stealth,
-      box/.style={draw=ppAccent,thick,rounded corners,fill=ppAccent!5,
-        minimum width=22mm,minimum height=11mm,align=center}]
-    \node[box] (a) {\placeholder{input}};
-    \node[box,right=of a] (b) {\placeholder{middle}};
-    \node[box,right=of b] (c) {\placeholder{output}};
-    \draw[->,thick] (a) -- node[above]{\small\placeholder{step}}
-      node[below=2pt]{\rn{name}} (b);
-    \draw[->,thick] (b) -- node[above]{\small\placeholder{step}}
-      node[below=2pt]{\rn{name}} (c);
-  \end{tikzpicture}
-  \vspace{6mm}
-
-  \begin{itemize}
-    \item \placeholder{What the diagram shows.}
-  \end{itemize}
-\end{frame}
-
-%======================================================================
-\section{\placeholder{Section three}}
-
-% Pattern: a theorem block and a table of results with their Rocq names.
-\begin{frame}{\placeholder{Results}}
-  \begin{theorem}[\rn{theorem_name}]
-    \placeholder{Statement.}
-  \end{theorem}
-  \renewcommand{\arraystretch}{1.25}
-  \begin{tabular}{@{}l@{\quad}l@{}}
+  \medskip
+  {\centering
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}l@{\qquad}l@{}}
     \toprule
-    \thm{lemma_one}{\text{\placeholder{statement}}}
-    \thm{lemma_two}{\text{\placeholder{statement}}}
+    $\top$ & no argument \\
+    $X$ & a recursive argument \\
+    $A \times B$ & a pair of arguments \\
+    $A + B$ & a choice between two labelled alternatives \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}\par}
+
+  \medskip
+  Each natural-number constructor gives one alternative in the description.
+  \[
+    \underbrace{\op{zero} \;\mid\; \op{suc}\,(n : \op{Nat})}_{\text{constructors}}
+    \qquad
+    \underbrace{(\op{zero} : \top) \;+\; (\op{suc} : X)}_{\text{description}}
+  \]
 \end{frame}
 
-% Pattern: Rocq code. Copy statements from the sources.
-\begin{frame}[fragile]{\placeholder{In Rocq}}
-\begin{lstlisting}[language=rocq]
-Theorem theorem_name :
-  forall x, P x -> Q x.
-Proof. (* ... *) Qed.
-\end{lstlisting}
-  {\scriptsize \placeholder{Source file.}}
+% Our proposal for the second fact: elaborate the subtyping discipline into
+% the type theory. After PomPom-Language/docs/type-rules/calculus.tex,
+% Part II ("The idea: hide constructors with 'bot": a subtype keeps all the
+% constructor labels and gives the excluded ones the empty payload) and its
+% running example (L_A and N_A; List A and NonEmpty A). Same familiar
+% notation as the previous slide; the recursive argument is written out as
+% list A, because in a subset only the outer layer changes (the tail of a
+% non-empty list is a full list). The three consequences are theorems of
+% the Rocq development: ex_hidden_nil_unconstructible, cases_dead with
+% dead_bot (ex_head_elaborates), and nonempty_cons_typing with
+% nonempty_widening (the coercion returns the value it was given).
+\begin{frame}{Encoding a constructor subset with an empty payload}
+  We elaborate subtyping into an extension of Dagand and McBride's type
+  theory~\cite{dm}.
+
+  \medskip
+  The encoding keeps every label. An excluded constructor takes an
+  argument of the empty type $\bot$. Here $\op{nil}$ names the empty list.
+  \[
+    \renewcommand{\arraystretch}{1.5}
+    \begin{array}{@{}l@{\qquad}l@{}}
+      \op{list}\,A
+        & (\op{nil} : \top) \;+\; (\op{cons} : A \times \op{list}\,A) \\
+      \{\op{list}\,A :: |\op{cons}\}
+        & (\op{nil} : \alert{\bot}) \;+\;
+          (\op{cons} : A \times \op{list}\,A)
+    \end{array}
+  \]
+  A non-empty list must start with $\op{cons}$. Its tail can be any list,
+  including $\op{nil}$.
+\end{frame}
+
+% Our extended type theory: what was added to Dagand and McBride's theory,
+% after the introduction of PomPom-Language/docs/type-rules/calculus.tex
+% ("The extensions are explicit universe levels and cumulativity, the empty
+% code 'bot, computation rules for the induction hypotheses, and
+% parameterized closure") and its rules marked with a dagger: ty_ibot;
+% ty_close, ty_in_close, ty_close_case, ty_close_ind; ty_cumul,
+% ty_cumul_fun; ty_iall, ty_hyps. "close F G separates two roles: F
+% describes the outer layer of a value, and G describes every layer below
+% it." L and N are the document's L_A and N_A, in the familiar notation of
+% the previous slides.
+\begin{frame}{Separating the outer constructor from the recursive tail}
+  The type $\cl{F}{G}$ uses $F$ for the outermost constructor and $G$
+  for each recursive argument.
+
+  \medskip
+  Let $L$ describe one list layer and $N$ hide $\op{nil}$ with $\bot$.
+  \[
+    \renewcommand{\arraystretch}{1.4}
+    \begin{array}{@{}l@{\ :=\ }l@{\qquad\qquad}r@{\ =\ }l@{}}
+      L & (\op{nil} : \top) + (\op{cons} : A \times X)
+        & \op{list}\,A & \cl{L}{L} \\
+      N & (\op{nil} : \alert{\bot}) + (\op{cons} : A \times X)
+        & \{\op{list}\,A :: |\op{cons}\} & \cl{N}{L}
+    \end{array}
+  \]
+  Both types use $L$ for the tail, so $\op{cons}\,a\,\op{nil}$ inhabits
+  $\cl{N}{L}$. The calculus gives $\op{close}$ its own case and induction rules.
+\end{frame}
+
+% The shared cons_code A and the three rows are in
+% PomPom-language/progress/OpenSignaturesExamples.v. The list comparison
+% illustrates ds_rows (rh_dead for nil, rh_live for cons) and su_close in
+% docs/type-rules/calculus.tex, Part II. Both list types close over the
+% same recursive list definition, so the cons payload type agrees.
+\begin{frame}{Payload reuse and list subtyping}
+  Write the $\op{cons}$ payload code once as $\alert{K} = A \times X$.
+
+  \medskip
+  {\centering
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{@{}l@{\qquad}c@{\qquad}c@{\qquad}c@{}}
+    \toprule
+    Encoding & $\op{nil}$ & $\op{cons}$ & $\op{fork}$ \\
+    \midrule
+    List           & $\top$ & $\alert{K}$ & absent \\
+    Non-empty list & $\bot$ & $\alert{K}$ & absent \\
+    Tree           & $\top$ & $\alert{K}$ & $X \times X$ \\
+    \bottomrule
+  \end{tabular}\par}
+
+  \medskip
+  $X$ is the list type in both list encodings and the tree type in the third.
+
+  \medskip
+  Both list encodings keep $\op{nil}$ and $\op{cons}$ in the same positions.
+  Hiding $\op{nil}$ with $\bot$ leaves $\op{cons}$ unchanged, so
+  $\op{NonEmpty}\,A \sqsubseteq \op{list}\,A$.
+\end{frame}
+
+% PomPom-language/progress/PROOF_STATUS.md and OpenSignaturesTheorems.v.
+\begin{frame}{What we proved in Rocq}
+  \textbf{Core calculus}
+  \begin{itemize}
+    \item Progress and type preservation for evaluation.
+    \item Strong normalization of well-typed terms.
+  \end{itemize}
+
+  \medskip
+  \textbf{Elaboration}
+  \begin{itemize}
+    \item Elaborated terms and inserted coercions have the expected core types.
+    \item Different derivations of the same checking or subtyping judgment
+      produce observationally equivalent terms.
+  \end{itemize}
 \end{frame}
 
 %======================================================================
 \section{Conclusion}
 
-\begin{frame}{Summary}
+\begin{frame}{Conclusion}
   \begin{itemize}
-    \item \placeholder{What was shown.}
-    \item \placeholder{What is mechanized, and where.}
-    \item \placeholder{What is open.}
+    \item Constructor subsets make the possible outermost constructors
+      explicit, so pattern matching can omit unreachable branches.
+    \item First-class descriptions let us share payload codes across
+      datatypes and hide excluded constructors with $\bot$.
+    \item We mechanized the extended calculus in Rocq and proved that
+      elaboration is sound and coherent.
   \end{itemize}
 \end{frame}
 
-\begin{frame}[standout]
+\begin{frame}[standout,plain]
   Questions?
 \end{frame}
 
 %======================================================================
+\pdfstringdefDisableCommands{\def\translate#1{#1}}
 \appendix
 
-\begin{frame}{Backup: \placeholder{topic}}
-  \placeholder{Detail kept for questions; not counted in the slide total.}
-\end{frame}
-
-\begin{frame}[allowframebreaks]{References}
-  \setbeamerfont{bibliography entry author}{size=\scriptsize}
-  \setbeamerfont{bibliography entry title}{size=\scriptsize}
-  \setbeamerfont{bibliography entry location}{size=\tiny}
-  \setbeamerfont{bibliography entry note}{size=\tiny}
-  \setbeamerfont{bibliography item}{size=\scriptsize}
+\begin{frame}{References}
+  \footnotesize
+  \setbeamerfont{bibliography entry author}{size=\footnotesize}
+  \setbeamerfont{bibliography item}{size=\footnotesize}
   \setbeamertemplate{bibliography item}[text]
-  \scriptsize
   \begin{thebibliography}{MFV24}
-    \setlength{\itemsep}{1pt}
-    \bibitem[Bar99]{bar99}
-      G. Barthe.
-      \newblock Order-sorted inductive types.
-      \newblock \emph{Information and Computation} 149(1):42--76, 1999.
-    \bibitem[BF99]{bf99}
-      G. Barthe and M. J. Frade.
-      \newblock Constructor subtyping.
-      \newblock In \emph{ESOP}, pages 109--127, 1999.
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
     \bibitem[DM]{dm}
       P.-\'E. Dagand and C. McBride.
-      \newblock Elaborating inductive definitions.
-      \newblock \href{https://arxiv.org/abs/1210.6390}{arXiv:1210.6390}.
-    \bibitem[JMS19]{jms19}
-      C. Jenkins, C. McDonald and A. Stump.
-      \newblock Elaborating inductive definitions and course-of-values
-        induction in Cedille.
-      \newblock \href{https://arxiv.org/abs/1903.08233}{arXiv:1903.08233}, 2019.
-    \bibitem[MFV24]{mfv24}
-      R. Marques, M. Florido and P. Vasconcelos.
-      \newblock Towards algebraic subtyping for extensible records.
-      \newblock \href{https://arxiv.org/abs/2407.06747}{arXiv:2407.06747}, 2024.
-    \bibitem[MJS20]{mjs20}
-      A. Marmaduke, C. Jenkins and A. Stump.
-      \newblock Zero-cost constructor subtyping.
-      \newblock In \emph{IFL}, pages 93--103, 2020.
+      \href{https://arxiv.org/abs/1210.6390}{Elaborating Inductive Definitions}.
+      arXiv, 2012.
+    \bibitem[BF99]{bf99}
+      G. Barthe and M. J. Frade.
+      \href{https://doi.org/10.1007/3-540-49099-X_8}{Constructor Subtyping}.
+      ESOP, 1999.
+    \bibitem[Bar99]{bar99}
+      G. Barthe.
+      \href{https://doi.org/10.1006/inco.1998.2751}{Order-Sorted Inductive Types}.
+      \emph{Information and Computation}, 1999.
     \bibitem[Nor02]{nor02}
       J. Nordlander.
-      \newblock Polymorphic subtyping in O'Haskell.
-      \newblock \emph{Science of Computer Programming} 43(2--3):93--127, 2002.
+      \href{https://doi.org/10.1016/S0167-6423(02)00026-6}{Polymorphic Subtyping in O'Haskell}.
+      \emph{Sci. Comput. Program.}, 2002.
+    \bibitem[MJS20]{mjs20}
+      A. Marmaduke, C. Jenkins, and A. Stump.
+      \href{https://doi.org/10.1145/3462172.3462194}{Zero-Cost Constructor Subtyping}.
+      IFL, 2020.
+    \bibitem[JMS19]{jms19}
+      C. Jenkins, C. McDonald, and A. Stump.
+      \href{https://arxiv.org/abs/1903.08233}{Elaborating Inductive Definitions
+        and Course-of-Values Induction in Cedille}. arXiv, 2019.
+    \bibitem[MFV24]{mfv24}
+      R. Marques, M. Florido, and P. Vasconcelos.
+      \href{https://arxiv.org/abs/2407.06747}{Towards Algebraic Subtyping for Extensible Records}.
+      arXiv, 2024.
+    \bibitem[FP05]{fp05}
+      M. Fluet and R. Pucella.
+      \href{https://arxiv.org/abs/cs/0510074}{Practical Datatype Specializations
+        with Phantom Types and Recursion Schemes}. ML Workshop, 2005.
   \end{thebibliography}
+
+  \smallskip
+  {\setlength{\parskip}{0pt}
+  T. Campos. \emph{Elaborating First-Class Constructor Subsets on Indexed Families}.\par
+  Rocq development in \texttt{PomPom-Language/progress/}.\par}
 \end{frame}
 
 \end{document}
